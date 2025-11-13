@@ -63,7 +63,6 @@ button:hover {
   transform: scale(1.03);
 }
 
-/* 일정, 순위 css */
 .options {
   display: flex;
   width: 80%;
@@ -90,32 +89,27 @@ button:hover {
   font-weight: bold;
 }
 
-/* 달 별 일정 css */
 .month {
   display: flex;
-  position: relative;
+  justify-content: space-between;
   width: 80%;
-  line-height: 48px;
   margin: 30px auto 20px auto;
-  font-size: 15px;
-  gap: 30px;
-  background-color: white;
   border-top: 1px solid rgb(201, 188, 188);
   border-bottom: 1px solid rgb(201, 188, 188);
-  color: black;
+  background-color: white;
 }
 
 .month-nav-link {
-  text-decoration: none;
+  flex: 1;
+  text-align: center;
+  padding: 20px 0;
   font-size: 18px;
-  padding: 5px 20px;
-  border-radius: 5px;
+  text-decoration: none;
   transition: color 0.3s, background-color 0.3s;
 }
 
 .month-nav-link.active {
   border-bottom: 2px solid blue;
-  border-radius: 0px;
   font-weight: bold;
 }
 

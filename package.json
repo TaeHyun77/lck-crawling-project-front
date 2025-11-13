@@ -8,9 +8,15 @@
     "@testing-library/jest-dom": "^5.17.0",
     "@testing-library/react": "^13.4.0",
     "@testing-library/user-event": "^13.5.0",
+    "ajv": "^8.17.1",
+    "ajv-keywords": "^5.1.0",
+    "axios": "^1.9.0",
     "firebase": "^11.3.0",
+    "js-cookie": "^3.0.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-icons": "^5.5.0",
+    "react-router-dom": "^7.5.2",
     "react-scripts": "5.0.1",
     "web-vitals": "^2.1.4"
   },
@@ -19,8 +25,8 @@
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
-    "deploy" :"aws s3 sync ./build s3://crawling-test-77 --profile=tae77",
-    "invalidate" : "aws cloudfront create-invalidation --profile=tae77 --distribution-id E11R7LYH4HCA42 --paths"
+    "deploy": "aws s3 sync ./build s3://crawling-test-77 --profile=tae77",
+    "invalidate": "aws cloudfront create-invalidation --profile=tae77 --distribution-id E11R7LYH4HCA42 --paths"
   },
   "eslintConfig": {
     "extends": [

@@ -8,15 +8,16 @@ self.addEventListener("activate", function () {
 });
 
 self.addEventListener("push", function (e) {
-  if (!e.data.json()) return;
-  const resultData = e.data.json().notification;
+  if (!e.data) return;
+  const resultData = e.data.json().data;
+
   const notificationTitle = resultData.title;
   const notificationOptions = {
     body: resultData.body,
   };
-  console.log(resultData.title, {
-    body: resultData.body,
-  });
+
+  console.log("[ FCM 알림 ] 푸시 수신:", notificationTitle, notificationOptions);
+
   e.waitUntil(
     self.registration.showNotification(notificationTitle, notificationOptions)
   );
