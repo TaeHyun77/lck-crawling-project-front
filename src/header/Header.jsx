@@ -25,11 +25,11 @@ const Header = () => {
 
   const navigate = useNavigate();
   const location = useLocation();
+  const VAPID_KEY = "BHHqNXnYhMEUf1_m0yL_hOSRYx9L6NBcmj_xvtWEuzSgz2HjCvloLAu_mIiBktpRBgcZLV8veurl_HU6IkdkVAI";
 
-  // 경기 일정 리스트
-  const [scheduleList, setScheduleList] = useState([]);
   // 고유한 팀 리스트
   const [teamList, setTeamList] = useState([]);
+
   // 사용자가 선택한 선호하는 팀 리스트
   const [selectedTeams, setSelectedTeams] = useState([]);
 
@@ -42,9 +42,11 @@ const Header = () => {
 
   // 웹 알림 권한 값
   const [notificationPermission, setNotificationPermission] = useState(null);
+
   // 사용자의 알림 허용 여부
   const [isNotification, setIsNotification] = useState(false);
 
+  // 구글 Oauth 로그인
   const onGoogleLogin = async () => {
     try {
       const response = await axios.get("http://localhost:8080/googleLogin");
@@ -59,6 +61,7 @@ const Header = () => {
     }
   };
 
+  // 구글 Oauth 로그아웃
   const googleLogout = async () => {
     const check = window.confirm("로그아웃 하시겠습니까 ?");
 
@@ -71,7 +74,7 @@ const Header = () => {
           api.defaults.headers.common.authorization = undefined;
           alert("로그아웃 성공!");
           setIsLogin(false);
-          navigate("/?month=4");
+          navigate("/?month=9");
         } else {
           console.error("로그아웃 실패");
         }
@@ -85,39 +88,37 @@ const Header = () => {
     googleLogout();
   };
 
-  const getRankingList = async () => {
+  // 고유한 팀 목록
+  const getTeamList = async () => {
     try {
       const response = await api.get("http://localhost:8080/ranking");
-      setScheduleList(response.data);
-      console.log("ranking:", response.data);
+      const rankingData = response.data;
+  
+      const teamNameMap = {
+        DK: "Dplus KIA",
+        한화생명: "한화생명e스포츠",
+        농심: "농심 레드포스",
+        DNF: "DN 프릭스",
+        BFX: "BNK 피어엑스",
+        KT: "kt 롤스터",
+        OK저축은행: "OK저축은행 브리온",
+      };
+  
+      // 팀 이름 매핑 및 필요한 정보만 추출
+      const teamArray = rankingData.map((team) => {
+        const originalName = team.teamName;
+        const displayName = teamNameMap[originalName] || originalName;
+  
+        return {
+          name: displayName,
+          img: team.img,
+        };
+      });
+  
+      setTeamList(teamArray);
     } catch (error) {
       console.error("LCK 순위 리스트를 불러오지 못했습니다.", error);
     }
-  };
-
-  // 팀 이름 목록
-  const getUniqueTeamList = () => {
-    const teamArray = [];
-
-    // 매핑 테이블 정의
-    const teamNameMap = {
-      DK: "Dplus KIA",
-      한화생명: "한화생명e스포츠",
-      농심: "농심 레드포스",
-      DNF: "DN 프릭스",
-      BFX: "BNK 피어엑스",
-      KT: "kt 롤스터",
-      OK저축은행: "OK저축은행 브리온",
-    };
-
-    scheduleList.forEach((schedule) => {
-      const originalName = schedule.teamName;
-      const displayName = teamNameMap[originalName] || originalName;
-
-      teamArray.push({ name: displayName, img: schedule.img });
-    });
-
-    setTeamList(teamArray);
   };
 
   // 선호하는 팀 선택
@@ -134,16 +135,71 @@ const Header = () => {
         if (response) {
           alert("팀 변경 성공 !");
           toggleDropdown();
+
           setUserInfo((prevUserInfo) => ({
             ...prevUserInfo,
-            teamNames: selectedTeams, // 변경된 팀 목록 반영
+            teamNames: selectedTeams,
           }));
         }
 
-        console.log("서버 응답:", response.data);
       } catch (error) {
-        console.error("요청 실패:", error);
+        console.error("선호하는 팀 선택 요청 실패:", error);
       }
+    }
+  };
+
+  // FCM 토큰 발급 및 서버 전송
+  const refreshFcmToken = async (messaging, userInfo, setFcmToken, forceRefresh = false) => {
+    try {
+
+      // 강제 갱신 요청인 경우 기존 토큰 삭제
+      if (forceRefresh) {
+        console.log("기존 FCM 토큰 삭제 시도");
+        await deleteToken(messaging);
+        console.log("기존 FCM 토큰 삭제 완료");
+      }
+
+      // 새로운 FCM 토큰 발급
+      const token = await getToken(messaging, { vapidKey: VAPID_KEY });
+
+      if (!token) {
+        console.warn("FCM 토큰이 존재하지 않거나 발급 실패, 재시도 중...");
+
+        if (!forceRefresh) {
+          return refreshFcmToken(messaging, userInfo, setFcmToken, true);
+        }
+
+        return;
+      }
+
+      console.log(forceRefresh ? "새로운 FCM 토큰 발급" : "기존 FCM 토큰 확인됨");
+      setFcmToken(token);
+
+      await sendFcmTokenToServer(token, userInfo?.email);
+    } catch (err) {
+      console.error("FCM 토큰 처리 중 오류:", err);
+
+      if (err.code === "messaging/token-unsubscribe" || err.code === "messaging/permission-blocked") {
+        console.log("토큰이 유효하지 않음, 새로 발급 시도 중...");
+
+        return refreshFcmToken(messaging, userInfo, setFcmToken, true);
+      }
+    }
+  };
+
+  // fcm 토큰 서버 전달
+  const sendFcmTokenToServer = async (token, email) => {
+    try {
+      const response = await axios.post("http://localhost:8080/register/fcmToken", {
+        fcmToken: token,
+        email: email,
+      });
+
+      if (response.status == 200) {
+        console.log("FCM 토큰 서버 전송 완료");
+      }
+    } catch (error) {
+      console.error("FCM 토큰 서버 전송 중 오류:", error);
     }
   };
 
@@ -156,94 +212,47 @@ const Header = () => {
       console.log("알림 권한 허용됨");
 
       if (userInfo?.username && isLogin) {
-        console.log("Permisson : " + permission);
+        console.log("알림 권한 : " + permission);
 
-        getFcmToken();
+        refreshFcmToken();
       }
     } else {
-      console.log("알림 권한 거부됨");
+      console.log("알림 권한이 거부되었습니다.");
     }
   };
 
-  // fcm 토큰 발급
-  const getFcmToken = async () => {
-    requestNewFcmToken();
-    try {
-      const currentToken = await getToken(messaging, {
-        vapidKey:
-          "BHHqNXnYhMEUf1_m0yL_hOSRYx9L6NBcmj_xvtWEuzSgz2HjCvloLAu_mIiBktpRBgcZLV8veurl_HU6IkdkVAI",
-      });
+  // 사용자 알림 동의 권한 선택
+  const UserNotification = async () => {
+    const check = window.confirm(
+      isNotification ? "알림 설정을 해제하시겠습니까?" : "알림 설정을 허용하시겠습니까?"
+    );
 
-      if (currentToken) {
-        setFcmToken(currentToken);
-        sendFcmTokenToServer(currentToken, userInfo?.email);
-      } else {
-        console.log(
-          "FCM 토큰이 만료되었거나 존재하지 않습니다. 새로 발급 시도."
-        );
-        requestNewFcmToken();
+    // 사용자가 "확인"을 누른 경우에만
+    if (check) {
+      const newNotificationState = !isNotification;
+      setIsNotification(newNotificationState);
+
+      setUserInfo((prevUserInfo) => ({
+        ...prevUserInfo,
+        notificationPermission: newNotificationState,
+      }));
+
+      // 서버에 변경사항 전달
+      await sendNotificationPermission(newNotificationState, userInfo?.email);
+
+      // 알림을 새로 켠 경우에만 FCM 토큰 발급/갱신
+      if (newNotificationState) {
+        console.log("알림 설정이 켜짐 → FCM 토큰 갱신 시도");
+
+        await refreshFcmToken(messaging, userInfo, setFcmToken, true);
       }
-    } catch (err) {
-      console.error("FCM 토큰 가져오는 중 에러 발생:", err);
-      if (err.code === "messaging/token-unsubscribe") {
-        console.log("토큰이 유효하지 않음, 새로 발급 시도.");
-        requestNewFcmToken();
-      }
-    }
-  };
-
-  // fcm 토큰이 만료된 경우 재발급 로직
-  const requestNewFcmToken = async () => {
-    try {
-      const currentToken = await getToken(messaging);
-
-      if (currentToken) {
-        console.log("기존 FCM 토큰 삭제 시도");
-
-        // 기존 토큰 삭제
-        await deleteToken(messaging);
-        console.log("기존 FCM 토큰 삭제 완료");
-      }
-
-      // 새로운 토큰 발급
-      const newToken = await getToken(messaging, {
-        vapidKey:
-          "BHHqNXnYhMEUf1_m0yL_hOSRYx9L6NBcmj_xvtWEuzSgz2HjCvloLAu_mIiBktpRBgcZLV8veurl_HU6IkdkVAI",
-      });
-
-      if (newToken) {
-        console.log("새로운 FCM 토큰 발급");
-        setFcmToken(newToken);
-        sendFcmTokenToServer(newToken, userInfo?.email);
-      } else {
-        console.error("새로운 FCM 토큰 발급 실패");
-      }
-    } catch (err) {
-      console.error("새로운 FCM 토큰 요청 중 오류 발생:", err);
-    }
-  };
-
-  // fcm 토큰 서버 전달
-  const sendFcmTokenToServer = async (token, email) => {
-    try {
-      const response = await axios.post("http://localhost:8080/fcm/register", {
-        fcmToken: token,
-        email: email,
-      });
-
-      if (response.status == 200) {
-        console.log("FCM 토큰 서버 전송 완료");
-      } else {
-        console.error("FCM 토큰 서버 전송 실패");
-      }
-    } catch (error) {
-      console.error("FCM 토큰 서버 전송 중 오류:", error);
+    } else {
+      console.log("사용자가 알림 설정 변경을 취소했습니다.");
     }
   };
 
   // 알림 허용 여부 전달
   const sendNotificationPermission = async (notificationPermission, email) => {
-    console.log("Permisson : " + notificationPermission);
 
     try {
       const response = await axios.post(
@@ -266,29 +275,7 @@ const Header = () => {
     }
   };
 
-  const UserNotification = async () => {
-    const check = window.confirm(
-      isNotification
-        ? "알림 설정을 해제하시겠습니까?"
-        : "알림 설정을 허용하시겠습니까?"
-    );
-
-    if (check) {
-      const newNotificationState = !isNotification;
-      setIsNotification(newNotificationState);
-
-      // userInfo 업데이트하여 UI에 반영
-      setUserInfo((prevUserInfo) => ({
-        ...prevUserInfo,
-        notificationPermission: newNotificationState,
-      }));
-
-      // 서버에 알림 설정 업데이트 요청
-      await sendNotificationPermission(newNotificationState, userInfo?.email);
-    }
-  };
-
-  // 팀 선택 / 해제 함수
+  // 팀 선택 , 해제 함수
   const handleTeamSelection = (teamName) => {
     setSelectedTeams((prevSelectedTeams) =>
       prevSelectedTeams.includes(teamName)
@@ -316,7 +303,6 @@ const Header = () => {
 
   useEffect(() => {
     logincheck();
-    getRankingList();
   }, []);
 
   // 사용자가 변경된 경우 user noti 값 설정
@@ -327,10 +313,8 @@ const Header = () => {
   }, [userInfo]);
 
   useEffect(() => {
-    if (scheduleList.length > 0) {
-      getUniqueTeamList();
-    }
-  }, [scheduleList]);
+    getTeamList();
+  }, []);
 
   useEffect(() => {
     document.addEventListener("mousedown", handleClickOutside);
@@ -338,12 +322,6 @@ const Header = () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
-
-  useEffect(() => {
-    if (isLogin && userInfo?.email) {
-      getFcmToken();
-    }
-  }, [isLogin, userInfo]);
 
   return (
     <header>
@@ -398,21 +376,19 @@ const Header = () => {
       <div className="options">
         <Link
           to="/?month=4"
-          className={`nav-link ${
-            location.search.includes("month=1") ||
+          className={`nav-link ${location.search.includes("month=1") ||
             location.search.includes("month=2") ||
             location.search.includes("month=4")
-              ? "active"
-              : ""
-          }`}
+            ? "active"
+            : ""
+            }`}
         >
           일정
         </Link>
         <Link
           to="/ranking"
-          className={`nav-link ${
-            location.pathname === "/ranking" ? "active" : ""
-          }`}
+          className={`nav-link ${location.pathname === "/ranking" ? "active" : ""
+            }`}
         >
           순위
         </Link>
@@ -482,52 +458,77 @@ const Header = () => {
           <div className="month">
             <Link
               to="/?month=1"
-              className={`month-nav-link ${
-                location.search.includes("month=1") ? "active" : ""
-              }`}
+              className={`month-nav-link ${location.search.includes("month=1") ? "active" : ""}`}
             >
               1월
             </Link>
             <Link
               to="/?month=2"
-              className={`month-nav-link ${
-                location.search.includes("month=2") ? "active" : ""
-              }`}
+              className={`month-nav-link ${location.search.includes("month=2") ? "active" : ""}`}
             >
               2월
             </Link>
             <Link
+              to="/?month=3"
+              className={`month-nav-link ${location.search.includes("month=3") ? "active" : ""}`}
+            >
+              3월
+            </Link>
+            <Link
               to="/?month=4"
-              className={`month-nav-link ${
-                location.search.includes("month=4") ? "active" : ""
-              }`}
+              className={`month-nav-link ${location.search.includes("month=4") ? "active" : ""}`}
             >
               4월
             </Link>
             <Link
               to="/?month=5"
-              className={`month-nav-link ${
-                location.search.includes("month=5") ? "active" : ""
-              }`}
+              className={`month-nav-link ${location.search.includes("month=5") ? "active" : ""}`}
             >
               5월
             </Link>
             <Link
+              to="/?month=6"
+              className={`month-nav-link ${location.search.includes("month=6") ? "active" : ""}`}
+            >
+              6월
+            </Link>
+            <Link
               to="/?month=7"
-              className={`month-nav-link ${
-                location.search.includes("month=7") ? "active" : ""
-              }`}
+              className={`month-nav-link ${location.search.includes("month=7") ? "active" : ""}`}
             >
               7월
             </Link>
             <Link
               to="/?month=8"
-              className={`month-nav-link ${
-                location.search.includes("month=8") ? "active" : ""
-              }`}
+              className={`month-nav-link ${location.search.includes("month=8") ? "active" : ""}`}
             >
               8월
             </Link>
+            <Link
+              to="/?month=9"
+              className={`month-nav-link ${location.search.includes("month=9") ? "active" : ""}`}
+            >
+              9월
+            </Link>
+            <Link
+              to="/?month=10"
+              className={`month-nav-link ${location.search.includes("month=10") ? "active" : ""}`}
+            >
+              10월
+            </Link>
+            <Link
+              to="/?month=11"
+              className={`month-nav-link ${location.search.includes("month=11") ? "active" : ""}`}
+            >
+              11월
+            </Link>
+            <Link
+              to="/?month=12"
+              className={`month-nav-link ${location.search.includes("month=12") ? "active" : ""}`}
+            >
+              12월
+            </Link>
+
           </div>
         </>
       )}

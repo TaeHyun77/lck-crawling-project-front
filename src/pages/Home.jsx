@@ -30,13 +30,12 @@ const Home = () => {
     }
   };
 
-  const displaySchedules = isShowingPrefered
-    ? preperScheduleList
-    : scheduleList;
+  const displaySchedules = isShowingPrefered ? preperScheduleList : scheduleList;
 
   // matchDate 기준 경기 일정 정렬
   const groupedSchedules = displaySchedules.reduce((acc, schedule) => {
     const { matchDate } = schedule;
+
     if (!acc[matchDate]) {
       acc[matchDate] = [];
     }
@@ -45,19 +44,20 @@ const Home = () => {
   }, {});
 
   useEffect(() => {
-    getScheduleList();
-  }, [selectedMonth]);
-
-  useEffect(() => {
     if (scheduleList.length > 0 && userInfo?.teamNames?.length > 0) {
       const preperd = scheduleList.filter(
         (schedule) =>
           userInfo.teamNames.includes(schedule.team1) ||
           userInfo.teamNames.includes(schedule.team2)
       );
+      
       setPreperScheduleList(preperd);
     }
   }, [scheduleList, userInfo?.teamNames]);
+
+  useEffect(() => {
+    getScheduleList();
+  }, [selectedMonth]);
 
   return (
     <>

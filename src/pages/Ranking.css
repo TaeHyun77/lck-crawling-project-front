@@ -13,7 +13,7 @@
 
 .rankingTable {
   flex: 1;
-  max-width: 900px; 
+  max-width: 1500px; 
   background-color: white;
   padding: 15px;
   border-radius: 10px;
@@ -22,12 +22,12 @@
 
 .rankingTable h2 {
   margin-bottom: 10px;
-  font-size: 20px;
+  font-size: 30px;
   color: #333;
 }
 
 .stage_name {
-  font-size: 18px;
+  font-size: 25px;
   margin-bottom: 30px;
   font-weight: bold;
 }
@@ -36,6 +36,7 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   background-color: #fafbfe;
+  font-size: 20px;
   font-weight: bold;
   padding: 15px;
   border-bottom: 2px solid #b2bec3;
@@ -69,12 +70,12 @@
 }
 
 .teamName {
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 600;
 }
 
 .win_rate {
-  font-size: 14px;
+  font-size: 18px;
   font-weight: bold;
   color: #27ae60;
 }
